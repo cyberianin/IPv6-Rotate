@@ -1,957 +1,1096 @@
-# SSS Snake
+# IPv6 Rotate
 
-<p align="center">
-  <a href="#english">English</a> |
-  <a href="#russian">Русский</a>
-</p>
+Safe transactional IPv6 source-address rotator for Linux servers with systemd.
 
-## Install / Установка
+Безопасный транзакционный ротатор исходящего IPv6-адреса для Linux-серверов с systemd.
 
-Quick HTTPS server install and run:
+Language:
 
-HTTPS is the default installation path.
-Use SSH only if GitHub SSH access is already configured on this machine.
+- [English](#english)
+- [Русский](#russian)
 
-Используйте HTTPS для обычной установки.
-Используйте SSH только если на этой машине уже настроен GitHub SSH-доступ.
-
-```bash
-mkdir -p "$HOME/src" && \
-git clone https://github.com/cyberianin0-0/sss-snake.git "$HOME/src/sss-snake" && \
-cd "$HOME/src/sss-snake" && \
-bash ./install.sh --system && \
-sss
-```
-
-For a non-root user that wants a system install:
-
-```bash
-mkdir -p "$HOME/src" && \
-git clone https://github.com/cyberianin0-0/sss-snake.git "$HOME/src/sss-snake" && \
-cd "$HOME/src/sss-snake" && \
-sudo bash ./install.sh --system && \
-sss
-```
-
-User install without root permissions:
-
-```bash
-mkdir -p "$HOME/src" && \
-git clone https://github.com/cyberianin0-0/sss-snake.git "$HOME/src/sss-snake" && \
-cd "$HOME/src/sss-snake" && \
-bash ./install.sh --user
-```
-
-Then run:
-
-```bash
-export PATH="$HOME/.local/bin:$PATH"
-sss
-```
-
-Or run directly:
-
-```bash
-"$HOME/.local/bin/sss"
-```
-
-SSH install:
-
-Use SSH only if GitHub SSH access is already configured on this machine.
-
-```bash
-mkdir -p "$HOME/src" && \
-git clone git@github.com:cyberianin0-0/sss-snake.git "$HOME/src/sss-snake" && \
-cd "$HOME/src/sss-snake" && \
-bash ./install.sh --system && \
-sss
-```
-
-Repository URLs:
-
-```text
-HTTPS: https://github.com/cyberianin0-0/sss-snake.git
-SSH:   git@github.com:cyberianin0-0/sss-snake.git
-```
-
-Run after a system install, or after adding the user install directory to PATH:
-
-```bash
-sss
-```
-
-If `sss` is not found yet:
-
-```bash
-"$HOME/.local/bin/sss"
-```
-
-Add the local bin directory to the shell profile for future terminals:
-
-```bash
-export PATH="$HOME/.local/bin:$PATH"
-```
-
-Update:
-
-```bash
-cd "$HOME/src/sss-snake" && \
-git pull && \
-bash ./install.sh --system && \
-sss
-```
-
-User install update:
-
-```bash
-cd "$HOME/src/sss-snake" && \
-git pull && \
-bash ./install.sh --user
-```
-
-Uninstall:
-
-```bash
-cd "$HOME/src/sss-snake" && \
-bash ./install.sh --uninstall --user
-```
-
-System uninstall:
-
-```bash
-cd "$HOME/src/sss-snake" && \
-bash ./install.sh --uninstall --system
-```
-
-Custom prefix uninstall:
-
-```bash
-cd "$HOME/src/sss-snake" && \
-bash ./install.sh --uninstall --prefix /custom/path
-```
+All address examples use `2001:db8::/32`, the documentation-only IPv6 range.
 
 <a id="english"></a>
 
 ## English
 
-SSS Snake is a low CPU SSH activity screen with an optional playable terminal snake.
+All commands below assume you are logged in as root. If you use a non-root user, prepend `sudo` to install, rotate, rollback, cleanup, config, and timer commands.
 
-By default, SSS Snake keeps an SSH terminal visually active with a lightweight idle screen. The full snake game starts only when requested with `sss game`, `sss --game`, or from the idle screen.
+### 1. Scope
+
+IPv6 Rotate manages only:
+
+- IPv6 address add/change/delete
+- default IPv6 route `src`
+- healthchecks
+- rollback
+- state/history/logs
+- cleanup
+- systemd timer
+
+It does not manage Docker, Xray, 3x-ui, iptables/nftables, VPN application routing, DNS records, provider routing, firewall policy, or IPv4 routing.
+
+### 2. Requirements
+
+- Linux server
+- root access
+- systemd
+- iproute2: `ip`
+- `python3`
+- `ping`
+- `curl` recommended for `strict` and `paranoid` healthchecks
+- routed IPv6 `/64` from provider
+- one static keep IPv6 address recommended
+- console/rescue access recommended before production use
+
+Docker is not required. pip packages are not required.
+
+### 3. How It Works
 
 ```text
- SSS Snake  mode:AUTO  host:server  load:0.08 0.03 0.01
- total:42  manual:3  away ate:12  restarts:0  best:87  fruits:5
- controls: arrows/WASD play | T/Space auto/manual | R restart | Q quit
- +----------------------------+
- | @oo     o    O       *     |
- |                            |
- |            $               |
- |                            |
- +----------------------------+
+1. Read /etc/default/ipv6-rotate.
+2. Detect the current default IPv6 route src.
+3. Generate a new IPv6 address inside PREFIX.
+4. Add it to IFACE.
+5. Replace the default IPv6 route src with the new address.
+6. Run the configured healthcheck.
+7. On success, deprecate old rotated addresses and update state.
+8. After state update, cleanup removes expired old addresses and enforces MAX_OLD_ADDRS.
+9. On failure, restore the old route src and remove the new address.
 ```
 
-[Русская версия ниже](#russian)
+`KEEP_ADDRS` are never removed by cleanup.
 
-### Features
+### 4. Configuration
 
-- One-command launch with `sss`
-- Safe first-run tmux bootstrap
-- Works without tmux when tmux is unavailable
-- Idle mode avoids AI, fruit checks, and high-frequency redraws
-- Manual play with arrows or `W A S D`
-- Several fruit types can appear at once: apple, pear, berry, and bonus
-- Walls are enabled by default; `--wrap` enables classic wrap-around
-- `away ate` shows how many fruits the autopilot collected in AUTO mode
-- `--big-food` makes fruit easier to hit by using a larger collision area
-- Color themes with `NO_COLOR` support
-- Configurable board size
-- Persistent high score
-- Bash only: no Python, Node.js, Go, Rust, or curses dependency
+Fresh install can read `.env`; update prefers the installed config at `/etc/default/ipv6-rotate`. Installation writes `/etc/default/ipv6-rotate`.
 
-### Requirements
+IPv6 Rotate manages one selected routed `/64`.
 
-- Bash 4+
-- `git` for GitHub install
-- A POSIX-like terminal
-- Standard terminal tools such as `tput`, `stty`, `date`, and `hostname`
-- `tmux` is recommended, but optional
+If your provider gives you a larger block such as `/48` or `/56`, choose one `/64` from it and set `PREFIX` to the first four hextets.
 
-Install `git` first if it is missing:
+The tool does not manage whole provider blocks.
 
-Debian/Ubuntu:
+Do not commit `.env`. It may contain real server addresses and webhook URLs.
+
+| Variable | Meaning | Example |
+| --- | --- | --- |
+| `IFACE` | public network interface | `ens3` |
+| `PREFIX` | routed IPv6 `/64`, first four hextets | `2001:db8:abcd:1234` |
+| `GATEWAY` | IPv6 gateway | `2001:db8:abcd:1234::1` |
+| `KEEP_ADDRS` | static IPv6 addresses that must not be removed | `2001:db8:abcd:1234::2` |
+| `LANGUAGE` | CLI and installer message language: `auto`, `en`, `ru` | `auto` |
+| `INTERVAL` | installer-time timer interval | `10min` |
+| `GRACE_SECONDS` | how long old IPv6 addresses remain valid | `1800` |
+| `MAX_OLD_ADDRS` | maximum old rotated addresses to keep | `10` |
+| `HEALTHCHECK_MODE` | `basic`, `normal`, `strict`, `paranoid` | `strict` |
+| `HEALTHCHECK_PING6` | external IPv6 ping targets | see `example.env` |
+| `HEALTHCHECK_URLS` | public IPv6 echo URLs | see `example.env` |
+| `WEBHOOK_URL` | optional notification webhook | `https://example.invalid/webhook` |
+| `LOG_FILE` | log file path | `/var/log/ipv6-rotate.log` |
+
+`INTERVAL` is an installer-time value. It is used when `install.sh` writes the systemd timer. After installation, change the runtime interval with:
 
 ```bash
-sudo apt install git
+ipv6-rotate timer set 7min
 ```
 
-Fedora:
+The runtime timer source of truth is systemd timer/override, not `/etc/default/ipv6-rotate`.
+
+During update, `install.sh` prefers the installed config at `/etc/default/ipv6-rotate`. This prevents an old `.env` from overwriting runtime changes made with `ipv6-rotate config` or `ipv6-rotate timer` commands.
+
+To intentionally reinstall from `.env`, pass `--use-env`. The timer interval is preserved from the existing systemd timer unless `INTERVAL` is explicitly set in the selected config source. If a systemd timer override exists, it remains the runtime source of truth and `install.sh` prints a warning.
+
+### 5. First-Time Install
+
+`--no-enable-timer` is recommended for the first install. It lets you validate, dry-run, and test one manual rotation before the timer starts.
 
 ```bash
-sudo dnf install git
+mkdir -p /root/IPv6-Rotate
+git clone https://github.com/Dennitsa0-0/IPv6-Rotate.git /root/IPv6-Rotate
+cd /root/IPv6-Rotate
+cp example.env .env
+chmod 600 .env
+nano .env
+bash install.sh --no-enable-timer
+ipv6-rotate validate
+ipv6-rotate dry-run
+ipv6-rotate rotate
+ipv6-rotate status
+systemctl enable --now ipv6-rotate.timer
+systemctl list-timers ipv6-rotate.timer --no-pager
 ```
 
-Arch:
+HTTPS clone is used in the install guide because it works for users without a configured GitHub SSH key. If you prefer SSH and have your key configured, you may use the SSH URL manually.
+
+The target directory must be empty. For reinstall/update, use the update section below.
+
+### 6. Install With Auto-Detect
 
 ```bash
-sudo pacman -S git
+cd /root/IPv6-Rotate
+bash install.sh --no-enable-timer
+ipv6-rotate detect
+ipv6-rotate setup
+ipv6-rotate validate
+ipv6-rotate dry-run
+ipv6-rotate rotate
+ipv6-rotate status
+systemctl enable --now ipv6-rotate.timer
 ```
 
-### Install
+`detect` only prints detected values. `setup` writes `/etc/default/ipv6-rotate` after confirmation.
 
-HTTPS server/system install, recommended for servers:
+### 7. Install With Manual .env
 
 ```bash
-mkdir -p "$HOME/src" && \
-git clone https://github.com/cyberianin0-0/sss-snake.git "$HOME/src/sss-snake" && \
-cd "$HOME/src/sss-snake" && \
-bash ./install.sh --system && \
-sss
+cd /root/IPv6-Rotate
+cp example.env .env
+chmod 600 .env
+nano .env
+bash install.sh --no-enable-timer
+ipv6-rotate validate
+ipv6-rotate dry-run
 ```
 
-For a non-root user that wants a system install:
+If this is a reinstall and `/etc/default/ipv6-rotate` already exists, pass `--use-env` to intentionally apply `.env`.
+
+Minimal server values:
 
 ```bash
-mkdir -p "$HOME/src" && \
-git clone https://github.com/cyberianin0-0/sss-snake.git "$HOME/src/sss-snake" && \
-cd "$HOME/src/sss-snake" && \
-sudo bash ./install.sh --system && \
-sss
+IFACE="ens3"
+PREFIX="2001:db8:abcd:1234"
+GATEWAY="2001:db8:abcd:1234::1"
+KEEP_ADDRS="2001:db8:abcd:1234::2"
+LANGUAGE="auto"
+INTERVAL="10min"
+GRACE_SECONDS="1800"
+MAX_OLD_ADDRS="10"
+HEALTHCHECK_MODE="strict"
 ```
 
-User install without root permissions:
+### 8. Update Existing Installation
 
 ```bash
-mkdir -p "$HOME/src" && \
-git clone https://github.com/cyberianin0-0/sss-snake.git "$HOME/src/sss-snake" && \
-cd "$HOME/src/sss-snake" && \
-bash ./install.sh --user
+cd /root/IPv6-Rotate
+git pull --ff-only
+python3 -m py_compile cli.py
+python3 cli.py self-test
+bash -n install.sh
+bash -n uninstall.sh
+bash -n install-ipv6-rotate.sh
+bash install.sh --dry-run
+bash install.sh --no-enable-timer
+ipv6-rotate validate
+ipv6-rotate status
+systemctl enable --now ipv6-rotate.timer
 ```
 
-After a user install, add SSS Snake to the current shell PATH and run:
+During update, `install.sh` prefers the installed config at `/etc/default/ipv6-rotate`. This prevents an old `.env` from overwriting runtime changes made with `ipv6-rotate config` or `ipv6-rotate timer` commands. It preserves `IFACE`, `PREFIX`, `GATEWAY`, `KEEP_ADDRS`, healthcheck settings, grace period, `MAX_OLD_ADDRS`, webhook and log path.
+
+In safe update mode, the installed config file is preserved and not rewritten.
+
+To intentionally reinstall from `.env`, pass `--use-env`:
 
 ```bash
-export PATH="$HOME/.local/bin:$PATH"
-sss
+bash install.sh --use-env --no-enable-timer
 ```
 
-Or run directly:
+The timer interval is preserved from the existing systemd timer unless `INTERVAL` is explicitly set in the selected config source. If a systemd timer override exists, it remains the runtime source of truth and `install.sh` prints a warning.
+
+Installer messages follow `LANGUAGE=ru`, `LANGUAGE=en`, or `LANGUAGE=auto` from `.env`, `/etc/default/ipv6-rotate`, or an environment override for test runs:
 
 ```bash
-"$HOME/.local/bin/sss"
+LANGUAGE=ru bash install.sh --dry-run
+LANGUAGE=en bash install.sh --dry-run
 ```
 
-SSH install:
-
-Use SSH only if GitHub SSH access is already configured on this machine.
+If you need to test a manual rotation after update:
 
 ```bash
-mkdir -p "$HOME/src" && \
-git clone git@github.com:cyberianin0-0/sss-snake.git "$HOME/src/sss-snake" && \
-cd "$HOME/src/sss-snake" && \
-bash ./install.sh --system && \
-sss
+ipv6-rotate rotate
+echo $?
+ipv6-rotate status
 ```
 
-If `sss` is not found yet, run it directly:
+### 9. Timer Configuration
+
+`OnBootSec=1min` means the first activation after boot or timer start. `OnUnitActiveSec=10min` means every 10 minutes after the previous service activation. `OnBootSec=1min` does not mean "every minute".
 
 ```bash
-"$HOME/.local/bin/sss"
+ipv6-rotate timer
+ipv6-rotate timer set 7min
+ipv6-rotate timer enable
+ipv6-rotate timer disable
+ipv6-rotate timer restart
+systemctl list-timers ipv6-rotate.timer --no-pager
 ```
 
-Then add the local bin directory to the shell profile for future terminals:
+Use `ipv6-rotate timer set <interval>` after installation instead of editing `INTERVAL` in `/etc/default/ipv6-rotate`.
 
-```bash
-export PATH="$HOME/.local/bin:$PATH"
-```
+### 10. Grace Period And Old Addresses
 
-Update:
-
-```bash
-cd "$HOME/src/sss-snake" && \
-git pull && \
-bash ./install.sh --system && \
-sss
-```
-
-Update a user install:
-
-```bash
-cd "$HOME/src/sss-snake" && \
-git pull && \
-bash ./install.sh --user
-```
-
-Install to a custom prefix:
-
-```bash
-bash ./install.sh --prefix /opt/sss-snake
-```
-
-When a prefix requires administrator permissions, run the installer with `sudo`:
-
-```bash
-sudo bash ./install.sh --prefix /usr/local
-```
-
-The installer does not call `sudo` for its own installation.
-
-Uninstall from a user install:
-
-```bash
-bash ./install.sh --uninstall --user
-```
-
-Uninstall from a system install:
-
-```bash
-bash ./install.sh --uninstall --system
-```
-
-Uninstall from a custom prefix:
-
-```bash
-bash ./install.sh --uninstall --prefix /custom/path
-```
-
-### Quick Start
-
-Start the low CPU SSH activity screen:
-
-```bash
-sss
-```
-
-Start the playable snake game:
-
-```bash
-sss game
-```
-
-You can also press `G` or Enter from the idle screen.
-
-From a source checkout:
-
-```bash
-./bin/sss
-./bin/sss game
-```
-
-Run without tmux:
-
-```bash
-sss --no-tmux
-```
-
-Show `sss` status:
-
-```bash
-sss status
-```
-
-Show versions:
-
-```bash
-sss --version
-sss-snake --version
-```
-
-Run directly:
-
-```bash
-sss-snake          # low CPU idle screen
-sss-snake game     # playable snake
-sss-snake watch    # minimal activity screen
-```
-
-### Low CPU Modes
-
-`sss` starts the lightweight idle screen by default. Idle mode updates at 0.2 FPS by default, reads the hostname once, refreshes load and time at most once per second, and does not run AI, BFS, fruit checks, or board collision logic.
-
-Use `sss game` or `sss --game` for the playable snake. Game mode defaults to 5 FPS and `--ai dumb`; `--ai smart` is heavier and not recommended for idle SSH sessions.
-
-`sss watch` starts an even smaller activity screen.
-
-������� ����� ������ ����� ��� ������ SSH-������. ����������� ������ ����������� �������� � ����� ���������� ������ CPU.
-
-### tmux Behavior
-
-No prior tmux knowledge is required before running SSS Snake.
-
-If `tmux` is installed, `sss` starts or attaches to the `sss-snake` session automatically.
-
-If `tmux` is missing, `sss` briefly explains why it is useful and asks before installing anything:
+`GRACE_SECONDS` controls how long old IPv6 addresses remain valid after rotation. Old addresses are deprecated with `preferred_lft 0` and `valid_lft GRACE_SECONDS`.
 
 ```text
-tmux is not installed.
+Rotation interval: 10min
+GRACE_SECONDS: 1800
 
-SSS Snake can work without tmux, but tmux is recommended.
-It keeps the terminal session alive on the server even if SSH disconnects.
-
-Install tmux now? [y/N]
+New route src changes every 10 minutes.
+Old addresses remain valid for about 30 minutes.
 ```
 
-Pressing Enter means No. `sss` never installs packages or calls `sudo` silently.
-
-Supported package managers, checked in order:
-
-```text
-apt, dnf, yum, pacman, zypper, apk, brew
-```
-
-If installation fails or tmux installation is skipped, SSS Snake runs directly in the current terminal.
-
-### Commands
+Check assigned global IPv6 addresses:
 
 ```bash
-sss
-sss game
-sss --game
-sss watch
-sss snake
-sss status
-sss --version
-sss --no-tmux
-sss --no-install
-sss --install-tmux
-sss-snake
-sss-snake game
-sss-snake watch
-sss-snake --version
+ip -o -6 addr show dev ens3 scope global
 ```
 
-`sss` options:
+### 11. Healthcheck Modes
 
-| Option | Behavior |
-| --- | --- |
-| `--no-tmux` | Do not check, install, start, or attach tmux. Run the selected mode directly. |
-| `--no-install` | Use tmux if it exists. Do not ask to install it if missing. |
-| `--install-tmux` | If tmux is missing, try to install it without an interactive prompt. |
+Recommended modes:
 
-Game options:
+```text
+basic    gateway ping only
+normal   gateway ping + external IPv6 reachability
+strict   normal + public IPv6 must match route src
+paranoid strict twice, with a short delay
+```
 
-| Option | Behavior |
-| --- | --- |
-| `--fps N` | Set frames per second. Defaults: idle/watch `0.2`, game `5`; idle/watch are capped at `1`, game at `10`. |
-| `--width N` | Set board width. It is capped by the terminal width. |
-| `--height N` | Set board height. It is capped by the terminal height. |
-| `--fruits N` | Set how many fruits are on the board, clamped to `1..20`. Default: `4`. |
-| `--big-food` | Make fruit count as eaten within a 3x3 hitbox. |
-| `--debug-hitbox` | Draw fruit hitboxes for debugging. |
-| `--debug-ai` | Show autopilot target and next-move debug info. |
-| `--wrap` | Enable wrap-around edges. |
-| `--no-wrap` | Use walls on board edges. This is the default. |
-| `--path-refresh N` | Rebuild the smart autopilot path at most every N ticks. Default: `10`. |
-| `--ai MODE` | Autopilot mode in game: `dumb`, `safe`, or `smart`. Default: `dumb`; `smart` is heavier. |
-| `--lookahead N` | Safe AI lookahead depth. Default: `1`. |
-| `--open-radius N` | Radius for local open-space scoring. Default: `2`. |
-| `--memory N` | Number of recent head positions used for loop detection. Default: `20`. |
-| `--emergency-after N` | Stale ticks before safe AI switches to open-space emergency movement. Default: `20`. |
-| `--max-ai-cells N` | Use greedy movement above this board area. Default: `1200`. |
-| `--max-ai-steps N` | Maximum BFS nodes per smart path rebuild. Default: `300`. |
-| `--idle-ticks N` | Return to autopilot after N idle ticks in manual mode. |
-| `--theme NAME` | Use `classic`, `matrix`, `ocean`, `ember`, or `mono`. |
-| `--ascii` | Use ASCII board and food symbols: head `@`, body `#`, apple `o`, pear `O`, berry `*`, bonus `$`. |
-| `--unicode` | Try Unicode symbols; falls back to ASCII if UTF-8 is unavailable. |
-| `--no-score` | Do not read or write the high score file. |
+Use `HEALTHCHECK_MODE="strict"` in new configs unless you intentionally need a different mode.
 
-Examples:
+### 12. Commands
 
 ```bash
-sss --fps 0.2
-sss watch --fps 0.2
-sss game --fps 5 --theme ocean --width 60 --height 18
-sss game --fruits 8 --big-food
-sss game --debug-ai --debug-hitbox
-sss game --ascii --width 60 --height 18
-sss game --memory 20 --open-radius 2 --emergency-after 20
-sss game --ai smart --path-refresh 15
-sss game --ai dumb --width 80 --height 24
-sss --no-install --theme mono --ascii
-sss-snake game 0.20 --theme matrix
+ipv6-rotate help
+ipv6-rotate help rotate
+ipv6-rotate rotate
+ipv6-rotate dry-run
+ipv6-rotate rollback
+ipv6-rotate rollback --restore-address
+ipv6-rotate rollback --ip 2001:db8:abcd:1234::2
+ipv6-rotate cleanup
+ipv6-rotate cleanup --max-old 10
+ipv6-rotate status
+ipv6-rotate watch
+ipv6-rotate doctor
+ipv6-rotate safe-check
+ipv6-rotate healthcheck --mode paranoid
+ipv6-rotate validate
+ipv6-rotate test
+ipv6-rotate self-test
+ipv6-rotate addresses
+ipv6-rotate history
+ipv6-rotate logs
+ipv6-rotate logs --follow
+ipv6-rotate timer
+ipv6-rotate timer set 7min
+ipv6-rotate timer enable
+ipv6-rotate timer disable
+ipv6-rotate timer restart
+ipv6-rotate detect
+ipv6-rotate setup
+ipv6-rotate config
+ipv6-rotate config set language ru
+ipv6-rotate config set grace 1800
+ipv6-rotate config set healthcheck strict
+ipv6-rotate config set interval 7min
+ipv6-rotate edit-config
+ipv6-rotate language
+ipv6-rotate language en
+ipv6-rotate language ru
+ipv6-rotate notify-test
+ipv6-rotate enable
+ipv6-rotate disable
+ipv6-rotate restart-timer
+ipv6-rotate emergency
+ipv6-rotate restore-route
+ipv6-rotate print-rescue
+ipv6-rotate menu
+ipv6-rotate version
+ipv6-rotate purge
+ipv6-rotate uninstall
 ```
 
-By default, `sss` uses idle mode: no AI, no fruit logic, no pathfinding, and no high-frequency redraw. It is designed to be lightweight for long SSH sessions.
+Running `ipv6-rotate` without a subcommand prints help and does not rotate.
 
-The full game mode is optional and may use more CPU. In game mode the default autopilot is `--ai dumb`; `--ai smart` enables heavier pathfinding and is not recommended for idle SSH sessions.
+### 13. JSON Output
 
-### Controls
+Plain output is the default because framed terminal tables can break after terminal resize or when pasted into logs.
 
-| Key | Action |
-| --- | --- |
-| Arrow keys | Play manually |
-| `W A S D` | Play manually |
-| `T` or `Space` | Toggle autopilot/manual mode |
-| `R` | Restart the board |
-| `Q` | Quit |
+```bash
+ipv6-rotate status
+ipv6-rotate status --table
+ipv6-rotate status --json
 
-### Environment
+ipv6-rotate doctor
+ipv6-rotate doctor --table
+ipv6-rotate doctor --json
 
-| Variable | Meaning |
-| --- | --- |
-| `SSS_TMUX_SESSION` | tmux session name, default `sss-snake` |
-| `SSS_NO_TMUX=1` | Disable the tmux wrapper |
-| `SSS_NO_INSTALL_PROMPT=1` | Do not ask to install tmux |
-| `SSS_WIDTH` | Default board width |
-| `SSS_HEIGHT` | Default board height |
-| `SSS_FRUITS` | Default fruit count |
-| `SSS_FPS` | Default frames per second, capped at `10` |
-| `SSS_IDLE_TICKS` | Idle ticks before returning to autopilot |
-| `SSS_PATH_REFRESH` | Smart autopilot path refresh interval |
-| `SSS_AI` | Default game AI mode: `dumb`, `safe`, or `smart` |
-| `SSS_LOOKAHEAD` | Safe AI lookahead depth |
-| `SSS_OPEN_RADIUS` | Safe AI open-space scoring radius |
-| `SSS_MEMORY` | Safe AI loop-detection memory length |
-| `SSS_EMERGENCY_AFTER` | Safe AI stale tick limit |
-| `SSS_MAX_AI_CELLS` | Default max board cells for smart BFS |
-| `SSS_MAX_AI_STEPS` | Default BFS node limit |
-| `SSS_THEME` | Default theme |
-| `SSS_ASCII=1` | Use ASCII symbols |
-| `SSS_NO_SCORE=1` | Disable high score persistence |
-| `NO_COLOR=1` | Disable colors |
+ipv6-rotate history --json
+ipv6-rotate cleanup --json
+ipv6-rotate healthcheck --json
+```
 
-High scores are stored in:
+Use `--table` for stable terminals and `--json` for machine output.
+
+### 14. Rollback And Recovery
+
+```bash
+ipv6-rotate rollback
+ipv6-rotate rollback --ip 2001:db8:abcd:1234::2
+ipv6-rotate rollback --restore-address
+ipv6-rotate restore-route
+ipv6-rotate emergency
+ipv6-rotate print-rescue
+```
+
+`rollback` refuses to use a missing target address unless `--restore-address` is passed. `print-rescue` prints manual `ip` commands for emergency recovery. `emergency` explains safe recovery steps.
+
+### 15. Cleanup
+
+```bash
+ipv6-rotate addresses
+ipv6-rotate cleanup
+ipv6-rotate cleanup --max-old 10
+```
+
+After a successful rotation, cleanup runs automatically: expired old addresses are removed and `MAX_OLD_ADDRS` is enforced. Manual cleanup is still useful after changing `GRACE_SECONDS` or `MAX_OLD_ADDRS`.
+
+### 16. Logs And State
 
 ```text
-$XDG_STATE_HOME/sss-snake/high-score
+/etc/default/ipv6-rotate
+/var/lib/ipv6-rotate/state.json
+/var/log/ipv6-rotate.log
+/etc/systemd/system/ipv6-rotate.service
+/etc/systemd/system/ipv6-rotate.timer
+/etc/systemd/system/ipv6-rotate.timer.d/
 ```
 
-If `XDG_STATE_HOME` is not set, SSS Snake uses:
+```bash
+ipv6-rotate logs
+ipv6-rotate logs --follow
+journalctl -u ipv6-rotate.service -u ipv6-rotate.timer --no-pager -n 100
+```
+
+### 17. Uninstall And Purge
+
+Plain uninstall removes installed files and systemd units, including `/etc/systemd/system/ipv6-rotate.timer.d`, but keeps config/state/logs:
+
+```bash
+bash uninstall.sh
+```
+
+`--purge` also removes `/etc/default/ipv6-rotate`, `/var/lib/ipv6-rotate`, and `/var/log/ipv6-rotate.log`:
+
+```bash
+bash uninstall.sh --purge
+```
+
+### 18. Why Not Docker?
+
+IPv6 source-address rotation changes host addresses and the host default route. A container would usually need privileged host networking to do that safely, so IPv6 Rotate is intentionally host-native and systemd-based.
+
+### 19. Safety Notes
+
+- Keep a known-good static IPv6 in `KEEP_ADDRS`.
+- Verify provider routing and gateway reachability before enabling the timer.
+- Keep console/rescue access available before production use.
+- Start with `--no-enable-timer`, `validate`, `dry-run`, and one manual `rotate`.
+- Do not paste production IPv6 addresses into docs or issues.
+
+### 20. Limitations
+
+- Requires a routed IPv6 `/64` or equivalent provider setup.
+- Does not force application traffic to use IPv6.
+- Does not manage IPv4 routing.
+- Does not manage Docker/Xray/3x-ui routing.
+- Existing long-lived TCP connections may keep using the old source address until they reconnect.
+- Rotation changes the host IPv6 route source, not DNS records or provider routing.
+- This is not an anonymity tool.
+- Healthchecks depend on external IPv6 reachability and configured endpoints.
+
+### 21. Troubleshooting
+
+Timer active but no next run:
+
+```bash
+systemctl status ipv6-rotate.timer --no-pager
+systemctl list-timers ipv6-rotate.timer --all --no-pager
+journalctl -u ipv6-rotate.timer -u ipv6-rotate.service --no-pager -n 100
+```
+
+Public IPv6 does not match route src:
+
+```bash
+ipv6-rotate status
+ip -6 route get 2001:db8::1
+curl -6 -fsS https://api64.ipify.org
+```
+
+Rotation failed:
+
+```bash
+ipv6-rotate doctor
+ipv6-rotate logs
+ipv6-rotate rollback
+ipv6-rotate print-rescue
+```
+
+Too many old addresses:
+
+```bash
+ipv6-rotate addresses
+ipv6-rotate cleanup
+ipv6-rotate cleanup --max-old 10
+```
+
+Terminal UI looks broken after resize:
 
 ```text
-$HOME/.local/state/sss-snake/high-score
+Use plain output by default.
+Use --table only for stable terminals.
+Run reset if the terminal is visually corrupted.
 ```
 
-### Recommended SSH Keepalive
+### 22. Exit Codes
 
-SSS Snake does not replace SSH keepalive. It pairs well with tmux and a small SSH client config:
-
-```sshconfig
-Host *
-    ServerAliveInterval 30
-    ServerAliveCountMax 4
+```text
+0  success
+1  operation failed
+2  usage error, invalid arguments, missing command, or invalid config
 ```
 
-### Safety
+Expected examples:
 
-SSS Snake does not:
+```text
+ipv6-rotate rotate success -> 0
+ipv6-rotate rotate failed -> 1
+ipv6-rotate without subcommand -> 2
+invalid command -> 2
+invalid args -> 2
+```
 
-- install tmux without confirmation during normal `sss` launches
-- call `sudo` without warning
-- modify `.bashrc`, `.profile`, or `.zshrc`
-- add shell autostart
-- remove packages
-- run system upgrades
-- download third-party binaries
-- run `curl | bash`
+### 23. Root-Required Commands
 
-The only package installation `sss` can attempt is `tmux`, and only after explicit confirmation or `--install-tmux`.
+Some read-only commands may work without root, but production diagnostics are more reliable as root.
 
-### What SSS Snake Is Not
+| Command | Root required | Changes network/system |
+| --- | --- | --- |
+| `status` | no | no |
+| `doctor` | recommended | no |
+| `validate` | recommended | no |
+| `dry-run` | no | no |
+| `rotate` | yes | yes |
+| `rollback` | yes | yes |
+| `cleanup` | yes | yes |
+| `setup` | yes | config |
+| `config set` | yes | config/systemd for interval |
+| `timer set` | yes | systemd |
+| `timer enable` | yes | systemd |
+| `timer disable` | yes | systemd |
+| `purge` | yes | config/state/logs |
+| `uninstall` | yes | installed files/systemd |
 
-- Not a tmux replacement
-- Not a server monitor
-- Not a daemon or systemd service
-- Not a guarantee that SSH will stay connected forever
+### 24. Maintainer Checklist
 
-### Design
+Local:
 
-In game mode, SSS Snake uses `--ai dumb` by default to keep AUTO lightweight. It avoids BFS and only tries to keep moving safely.
+```bash
+python3 -m py_compile cli.py
+python3 cli.py self-test
+bash -n install.sh
+bash -n uninstall.sh
+bash -n install-ipv6-rotate.sh
+bash install.sh --dry-run
+LANGUAGE=ru bash install.sh --dry-run
+LANGUAGE=en bash install.sh --dry-run
+```
 
-`--ai safe` adds local scoring for safer movement. `--ai smart` keeps a cached path to fruit and rebuilds it only occasionally or when it becomes stale. Smart AI uses limited BFS and is heavier, so it should be enabled explicitly with `sss game --ai smart` rather than used for idle SSH sessions.
+On a test server:
 
-By default, the board edges are walls. Hitting a wall or the snake body restarts the round while keeping the total score and high score. Manual mode starts from arrows or `W A S D`; `T` or `Space` returns to autopilot, and idle manual play returns automatically after `--idle-ticks`.
+```bash
+ipv6-rotate validate
+ipv6-rotate dry-run
+ipv6-rotate status
+ipv6-rotate doctor
+ipv6-rotate safe-check
+systemctl list-timers ipv6-rotate.timer --no-pager
+```
 
-[Back to top](#sss-snake)
+Manual checks:
 
----
+```text
+timer active/enabled
+route src matches public IPv6
+healthcheck OK
+rollback does not use missing address unless --restore-address
+cleanup does not delete KEEP_ADDRS
+uninstall removes timer override directory
+```
+
+Suggested GitHub topics:
+
+```text
+ipv6
+ipv6-rotator
+ipv6-rotation
+linux
+systemd
+networking
+routing
+source-address
+healthcheck
+rollback
+python3
+```
+
+Suggested GitHub About description:
+
+```text
+Host-native IPv6 source-address rotator for Linux/systemd with rollback, healthchecks, cleanup, JSON output and no Docker/pip dependencies.
+```
 
 <a id="russian"></a>
 
 ## Русский
 
-SSS Snake - маленькая самоиграющая змейка для долгих SSH-сессий.
+Все команды ниже предполагают, что вы работаете под root. Если вы используете обычного пользователя, добавляйте `sudo` к install, rotate, rollback, cleanup, config и timer-командам.
 
-By default, SSS Snake keeps an SSH terminal visually active with a lightweight idle screen. The full snake game starts only when requested with `sss game`, `sss --game`, or from the idle screen.
+### 1. Зона ответственности
+
+IPv6 Rotate управляет только:
+
+- добавлением, изменением и удалением IPv6-адресов
+- `src` в default IPv6 route
+- healthchecks
+- rollback
+- state/history/logs
+- cleanup
+- systemd timer
+
+Утилита не управляет Docker, Xray, 3x-ui, iptables/nftables, маршрутизацией VPN-приложений, DNS-записями, маршрутизацией у провайдера, firewall policy или IPv4 routing.
+
+### 2. Требования
+
+- Linux server
+- root access
+- systemd
+- iproute2: `ip`
+- `python3`
+- `ping`
+- `curl` рекомендуется для `strict` и `paranoid` healthchecks
+- маршрутизированный IPv6 `/64` от провайдера
+- рекомендуется один статический keep IPv6 address
+- перед production рекомендуется console/rescue access
+
+Docker не требуется. pip-пакеты не требуются.
+
+### 3. Как это работает
 
 ```text
- SSS Snake  mode:AUTO  host:server  load:0.08 0.03 0.01
- total:42  manual:3  away ate:12  restarts:0  best:87  fruits:5
- controls: arrows/WASD play | T/Space auto/manual | R restart | Q quit
- +----------------------------+
- | @oo     o    O       *     |
- |                            |
- |            $               |
- |                            |
- +----------------------------+
+1. Прочитать /etc/default/ipv6-rotate.
+2. Определить текущий default IPv6 route src.
+3. Сгенерировать новый IPv6 внутри PREFIX.
+4. Добавить его на IFACE.
+5. Заменить default IPv6 route src на новый адрес.
+6. Выполнить настроенный healthcheck.
+7. При успехе устарить старые ротационные адреса и обновить state.
+8. После state update cleanup удаляет истекшие старые адреса и применяет MAX_OLD_ADDRS.
+9. При ошибке вернуть старый route src и удалить новый адрес.
 ```
 
-[English version above](#english)
+`KEEP_ADDRS` никогда не удаляются cleanup-ом.
 
-### Возможности
+### 4. Конфигурация
 
-- Запуск одной командой `sss`
-- Безопасная первая настройка tmux
-- Работа без tmux, если tmux недоступен
-- Автопилот для оставленной SSH-сессии
-- Ручное управление стрелками или `W A S D`
-- Цветовые темы и поддержка `NO_COLOR`
-- Настраиваемый размер поля
-- Сохранение лучшего счета
-- Только Bash: без Python, Node.js, Go, Rust и curses
+Первая установка может читать `.env`; обновление предпочитает установленный конфиг `/etc/default/ipv6-rotate`. Установка пишет `/etc/default/ipv6-rotate`.
 
-### Требования
+IPv6 Rotate управляет одним выбранным маршрутизированным `/64`.
 
-- Bash 4+
-- `git` для установки из GitHub
-- POSIX-подобный терминал
-- Стандартные терминальные утилиты: `tput`, `stty`, `date`, `hostname`
-- `tmux` рекомендуется, но не обязателен
+Если провайдер выдал более крупный блок, например `/48` или `/56`, выберите один `/64` внутри него и укажите `PREFIX` как первые четыре hextet.
 
-Если `git` не установлен, сначала установите его:
+Утилита не управляет целыми provider blocks.
 
-Debian/Ubuntu:
+Не коммитьте `.env`. Он может содержать реальные адреса сервера и webhook URL.
+
+| Переменная | Значение | Пример |
+| --- | --- | --- |
+| `IFACE` | публичный сетевой интерфейс | `ens3` |
+| `PREFIX` | маршрутизированный IPv6 `/64`, первые четыре hextet | `2001:db8:abcd:1234` |
+| `GATEWAY` | IPv6-шлюз | `2001:db8:abcd:1234::1` |
+| `KEEP_ADDRS` | статические IPv6, которые нельзя удалять | `2001:db8:abcd:1234::2` |
+| `LANGUAGE` | язык сообщений CLI и installer: `auto`, `en`, `ru` | `auto` |
+| `INTERVAL` | interval таймера на этапе установки | `10min` |
+| `GRACE_SECONDS` | сколько старые IPv6 остаются действительными | `1800` |
+| `MAX_OLD_ADDRS` | максимум старых ротационных адресов | `10` |
+| `HEALTHCHECK_MODE` | `basic`, `normal`, `strict`, `paranoid` | `strict` |
+| `HEALTHCHECK_PING6` | внешние IPv6 ping targets | см. `example.env` |
+| `HEALTHCHECK_URLS` | URL для проверки публичного IPv6 | см. `example.env` |
+| `WEBHOOK_URL` | необязательный webhook | `https://example.invalid/webhook` |
+| `LOG_FILE` | путь к log file | `/var/log/ipv6-rotate.log` |
+
+`INTERVAL` используется на этапе установки. `install.sh` использует его при записи systemd timer. После установки интервал меняется командой:
 
 ```bash
-sudo apt install git
+ipv6-rotate timer set 7min
 ```
 
-Fedora:
+Runtime-источник истины для интервала - systemd timer/override, а не `/etc/default/ipv6-rotate`.
+
+При обновлении `install.sh` предпочитает установленный конфиг `/etc/default/ipv6-rotate`. Это не дает старому `.env` перезаписать runtime-настройки, сделанные через `ipv6-rotate config` или `ipv6-rotate timer`.
+
+Чтобы намеренно переустановить из `.env`, передайте `--use-env`. Интервал таймера сохраняется из существующего systemd timer, если `INTERVAL` явно не задан в выбранном источнике конфига. Если существует systemd timer override, он остается runtime-источником истины, а `install.sh` выводит предупреждение.
+
+### 5. Первая установка
+
+`--no-enable-timer` рекомендуется для первой установки. Он позволяет выполнить `validate`, `dry-run` и одну ручную ротацию до запуска таймера.
 
 ```bash
-sudo dnf install git
+mkdir -p /root/IPv6-Rotate
+git clone https://github.com/Dennitsa0-0/IPv6-Rotate.git /root/IPv6-Rotate
+cd /root/IPv6-Rotate
+cp example.env .env
+chmod 600 .env
+nano .env
+bash install.sh --no-enable-timer
+ipv6-rotate validate
+ipv6-rotate dry-run
+ipv6-rotate rotate
+ipv6-rotate status
+systemctl enable --now ipv6-rotate.timer
+systemctl list-timers ipv6-rotate.timer --no-pager
 ```
 
-Arch:
+В инструкции используется HTTPS clone, потому что он работает без настроенного GitHub SSH-ключа. Если у вас уже настроен SSH-ключ, можно вручную использовать SSH URL.
+
+Целевая директория должна быть пустой. Для переустановки или обновления используйте соответствующий раздел ниже.
+
+### 6. Установка через detect/setup
 
 ```bash
-sudo pacman -S git
+cd /root/IPv6-Rotate
+bash install.sh --no-enable-timer
+ipv6-rotate detect
+ipv6-rotate setup
+ipv6-rotate validate
+ipv6-rotate dry-run
+ipv6-rotate rotate
+ipv6-rotate status
+systemctl enable --now ipv6-rotate.timer
 ```
 
-### Установка
+`detect` только показывает найденные значения. `setup` пишет `/etc/default/ipv6-rotate` после подтверждения.
 
-Установка через HTTPS, рекомендуемый вариант для сервера:
+### 7. Установка через .env
 
 ```bash
-mkdir -p "$HOME/src" && \
-git clone https://github.com/cyberianin0-0/sss-snake.git "$HOME/src/sss-snake" && \
-cd "$HOME/src/sss-snake" && \
-bash ./install.sh --system && \
-sss
+cd /root/IPv6-Rotate
+cp example.env .env
+chmod 600 .env
+nano .env
+bash install.sh --no-enable-timer
+ipv6-rotate validate
+ipv6-rotate dry-run
 ```
 
-Если обычному пользователю нужна system-установка:
+Если это переустановка и `/etc/default/ipv6-rotate` уже существует, передайте `--use-env`, чтобы намеренно применить `.env`.
+
+Минимальные серверные значения:
 
 ```bash
-mkdir -p "$HOME/src" && \
-git clone https://github.com/cyberianin0-0/sss-snake.git "$HOME/src/sss-snake" && \
-cd "$HOME/src/sss-snake" && \
-sudo bash ./install.sh --system && \
-sss
+IFACE="ens3"
+PREFIX="2001:db8:abcd:1234"
+GATEWAY="2001:db8:abcd:1234::1"
+KEEP_ADDRS="2001:db8:abcd:1234::2"
+LANGUAGE="auto"
+INTERVAL="10min"
+GRACE_SECONDS="1800"
+MAX_OLD_ADDRS="10"
+HEALTHCHECK_MODE="strict"
 ```
 
-Пользовательская установка без root-прав:
+### 8. Обновление существующей установки
 
 ```bash
-mkdir -p "$HOME/src" && \
-git clone https://github.com/cyberianin0-0/sss-snake.git "$HOME/src/sss-snake" && \
-cd "$HOME/src/sss-snake" && \
-bash ./install.sh --user
+cd /root/IPv6-Rotate
+git pull --ff-only
+python3 -m py_compile cli.py
+python3 cli.py self-test
+bash -n install.sh
+bash -n uninstall.sh
+bash -n install-ipv6-rotate.sh
+bash install.sh --dry-run
+bash install.sh --no-enable-timer
+ipv6-rotate validate
+ipv6-rotate status
+systemctl enable --now ipv6-rotate.timer
 ```
 
-После пользовательской установки добавьте путь в текущий shell и запустите:
+При обновлении `install.sh` предпочитает установленный конфиг `/etc/default/ipv6-rotate`. Это не дает старому `.env` перезаписать runtime-настройки, сделанные через `ipv6-rotate config` или `ipv6-rotate timer`. Это сохраняет `IFACE`, `PREFIX`, `GATEWAY`, `KEEP_ADDRS`, healthcheck-настройки, grace period, `MAX_OLD_ADDRS`, webhook и путь к логу.
+
+В режиме безопасного обновления установленный конфиг сохраняется и не перезаписывается.
+
+Чтобы намеренно переустановить из `.env`, передайте `--use-env`:
 
 ```bash
-export PATH="$HOME/.local/bin:$PATH"
-sss
+bash install.sh --use-env --no-enable-timer
 ```
 
-Или запустите напрямую:
+Интервал таймера сохраняется из существующего systemd timer, если `INTERVAL` явно не задан в выбранном источнике конфига. Если существует systemd timer override, он остается runtime-источником истины, а `install.sh` выводит предупреждение.
+
+Сообщения installer учитывают `LANGUAGE=ru`, `LANGUAGE=en` или `LANGUAGE=auto` из `.env`, `/etc/default/ipv6-rotate` или environment override для тестового запуска:
 
 ```bash
-"$HOME/.local/bin/sss"
+LANGUAGE=ru bash install.sh --dry-run
+LANGUAGE=en bash install.sh --dry-run
 ```
 
-Установка через SSH:
-
-Используйте SSH только если на этой машине уже настроен GitHub SSH-доступ.
+Если нужно протестировать ручную ротацию после update:
 
 ```bash
-mkdir -p "$HOME/src" && \
-git clone git@github.com:cyberianin0-0/sss-snake.git "$HOME/src/sss-snake" && \
-cd "$HOME/src/sss-snake" && \
-bash ./install.sh --system && \
-sss
+ipv6-rotate rotate
+echo $?
+ipv6-rotate status
 ```
 
-Если `sss` пока не найден, запустите напрямую:
+### 9. Настройка таймера
+
+`OnBootSec=1min` означает первый запуск после boot/start timer. `OnUnitActiveSec=10min` означает повторный запуск каждые 10 минут после предыдущей активации service. `OnBootSec=1min` не означает "каждую минуту".
 
 ```bash
-"$HOME/.local/bin/sss"
+ipv6-rotate timer
+ipv6-rotate timer set 7min
+ipv6-rotate timer enable
+ipv6-rotate timer disable
+ipv6-rotate timer restart
+systemctl list-timers ipv6-rotate.timer --no-pager
 ```
 
-Потом добавьте эту строку в shell profile для будущих терминалов:
+После установки используйте `ipv6-rotate timer set <interval>`, а не редактирование `INTERVAL` в `/etc/default/ipv6-rotate`.
 
-```bash
-export PATH="$HOME/.local/bin:$PATH"
-```
+### 10. Grace period и старые адреса
 
-Обновление:
-
-```bash
-cd "$HOME/src/sss-snake" && \
-git pull && \
-bash ./install.sh --system && \
-sss
-```
-
-Обновление пользовательской установки:
-
-```bash
-cd "$HOME/src/sss-snake" && \
-git pull && \
-bash ./install.sh --user
-```
-
-Установка в другой prefix:
-
-```bash
-bash ./install.sh --prefix /opt/sss-snake
-```
-
-Если для prefix нужны права администратора, запустите установщик через `sudo` сами:
-
-```bash
-sudo bash ./install.sh --prefix /usr/local
-```
-
-Установщик не вызывает `sudo` для собственной установки.
-
-Удаление пользовательской установки:
-
-```bash
-bash ./install.sh --uninstall --user
-```
-
-Удаление system-установки:
-
-```bash
-bash ./install.sh --uninstall --system
-```
-
-Удаление из другого prefix:
-
-```bash
-bash ./install.sh --uninstall --prefix /custom/path
-```
-
-### Быстрый старт
-
-Запустить SSS Snake:
-
-```bash
-sss
-```
-
-Из исходников:
-
-```bash
-./bin/sss
-```
-
-Запустить без tmux:
-
-```bash
-sss --no-tmux
-```
-
-Показать статус `sss`:
-
-```bash
-sss status
-```
-
-Показать версии:
-
-```bash
-sss --version
-sss-snake --version
-```
-
-Запустить игру напрямую:
-
-```bash
-sss-snake
-```
-
-### Поведение tmux
-
-Вам не нужно заранее знать tmux, чтобы запустить SSS Snake.
-
-Если `tmux` установлен, `sss` автоматически запускает или подключает сессию `sss-snake`.
-
-Если `tmux` не найден, `sss` коротко объясняет, зачем он нужен, и спрашивает перед установкой:
+`GRACE_SECONDS` задает, как долго старые IPv6 остаются действительными после ротации. Старые адреса переводятся в `preferred_lft 0` и `valid_lft GRACE_SECONDS`.
 
 ```text
-tmux is not installed.
+Rotation interval: 10min
+GRACE_SECONDS: 1800
 
-SSS Snake can work without tmux, but tmux is recommended.
-It keeps the terminal session alive on the server even if SSH disconnects.
-
-Install tmux now? [y/N]
+New route src changes every 10 minutes.
+Old addresses remain valid for about 30 minutes.
 ```
 
-Enter означает No. `sss` не устанавливает пакеты и не вызывает `sudo` молча.
-
-Поддерживаемые пакетные менеджеры, порядок проверки:
-
-```text
-apt, dnf, yum, pacman, zypper, apk, brew
-```
-
-Если установка не удалась или вы решили не устанавливать tmux, SSS Snake запускается прямо в текущем терминале.
-
-### Команды
+Проверка назначенных global IPv6:
 
 ```bash
-sss
-sss game
-sss --game
-sss watch
-sss snake
-sss status
-sss --version
-sss --no-tmux
-sss --no-install
-sss --install-tmux
-sss-snake
-sss-snake game
-sss-snake watch
-sss-snake --version
+ip -o -6 addr show dev ens3 scope global
 ```
 
-Флаги `sss`:
+### 11. Режимы проверки
 
-| Флаг | Поведение |
-| --- | --- |
-| `--no-tmux` | �� ���������, �� ������� � �� ��������� tmux. ����� ��������� ��������� ����� ��������. |
-| `--no-install` | Использовать tmux, если он есть. Не спрашивать установку, если его нет. |
-| `--install-tmux` | Если tmux отсутствует, попробовать установить его без интерактивного вопроса. |
+Рекомендуемые режимы:
 
-Флаги игры:
+```text
+basic    только ping gateway
+normal   ping gateway + внешняя IPv6-связность
+strict   normal + публичный IPv6 должен совпадать с route src
+paranoid strict два раза, с короткой паузой
+```
 
-| Флаг | Поведение |
-| --- | --- |
-| `--width N` | Ширина поля, ограничивается диапазоном `20..100`. |
-| `--height N` | Высота поля, ограничивается диапазоном `10..40`. |
-| `--fruits N` | Количество фруктов на поле, `1..20`. По умолчанию: `4`. |
-| `--big-food` | Увеличить hitbox фруктов до 3x3. |
-| `--wrap` | Включить перенос через края поля. |
-| `--no-wrap` | Использовать стены по краям поля. Это режим по умолчанию. |
-| `--path-refresh N` | Пересобирать smart-маршрут не чаще чем раз в N тиков. По умолчанию: `10`. |
-| `--ai MODE` | ����� ���������� � ����: `dumb`, `safe` ��� `smart`. �� ���������: `dumb`; `smart` �������. |
-| `--max-ai-cells N` | Использовать greedy-режим, если площадь поля больше этого значения. По умолчанию: `1200`. |
-| `--max-ai-steps N` | Максимум BFS-узлов на один пересчет smart-маршрута. По умолчанию: `300`. |
-| `--idle-ticks N` | Через сколько idle-тиков ручной режим вернется в автопилот. |
-| `--theme NAME` | Тема: `classic`, `matrix`, `ocean`, `ember`, `mono`. |
-| `--ascii` | Использовать ASCII-символы. |
-| `--unicode` | Использовать Unicode-символы. |
-| `--no-score` | Не читать и не писать файл лучшего счета. |
+Для новых конфигов используйте `HEALTHCHECK_MODE="strict"`, если нет намеренной причины выбрать другой режим.
 
-Примеры:
+### 12. Команды
 
 ```bash
-sss --theme ocean --width 60 --height 18
-sss --fruits 8 --big-food
-sss --ai smart --path-refresh 15
-sss --ai dumb --width 80 --height 24
-sss --no-install --theme mono --ascii
-sss-snake 0.20 --theme matrix
+ipv6-rotate help
+ipv6-rotate help rotate
+ipv6-rotate rotate
+ipv6-rotate dry-run
+ipv6-rotate rollback
+ipv6-rotate rollback --restore-address
+ipv6-rotate rollback --ip 2001:db8:abcd:1234::2
+ipv6-rotate cleanup
+ipv6-rotate cleanup --max-old 10
+ipv6-rotate status
+ipv6-rotate watch
+ipv6-rotate doctor
+ipv6-rotate safe-check
+ipv6-rotate healthcheck --mode paranoid
+ipv6-rotate validate
+ipv6-rotate test
+ipv6-rotate self-test
+ipv6-rotate addresses
+ipv6-rotate history
+ipv6-rotate logs
+ipv6-rotate logs --follow
+ipv6-rotate timer
+ipv6-rotate timer set 7min
+ipv6-rotate timer enable
+ipv6-rotate timer disable
+ipv6-rotate timer restart
+ipv6-rotate detect
+ipv6-rotate setup
+ipv6-rotate config
+ipv6-rotate config set language ru
+ipv6-rotate config set grace 1800
+ipv6-rotate config set healthcheck strict
+ipv6-rotate config set interval 7min
+ipv6-rotate edit-config
+ipv6-rotate language
+ipv6-rotate language en
+ipv6-rotate language ru
+ipv6-rotate notify-test
+ipv6-rotate enable
+ipv6-rotate disable
+ipv6-rotate restart-timer
+ipv6-rotate emergency
+ipv6-rotate restore-route
+ipv6-rotate print-rescue
+ipv6-rotate menu
+ipv6-rotate version
+ipv6-rotate purge
+ipv6-rotate uninstall
 ```
 
-По умолчанию SSS Snake использует быстрый безопасный автопилот.
-Главный приоритет — плавное движение, а не идеальный поиск пути.
-Для более умного, но тяжёлого режима используйте `--ai smart`.
-Для максимально лёгкого режима используйте `--ai dumb`.
-На больших полях smart AI может быть тяжелее, поэтому игра использует быстрый greedy-режим, если поле превышает лимит AI.
+Запуск `ipv6-rotate` без подкоманды показывает help и не запускает ротацию.
 
-### Управление
+### 13. JSON-вывод
 
-| Клавиша | Действие |
-| --- | --- |
-| Стрелки | Играть вручную |
-| `W A S D` | Играть вручную |
-| `T` или `Space` | Переключить автопилот/ручной режим |
-| `R` | Перезапустить поле |
-| `Q` | Выйти |
+Plain output используется по умолчанию, потому что framed terminal tables могут ломаться после resize терминала или при вставке в логи.
 
-### Переменные окружения
+```bash
+ipv6-rotate status
+ipv6-rotate status --table
+ipv6-rotate status --json
 
-| Переменная | Значение |
-| --- | --- |
-| `SSS_TMUX_SESSION` | Имя tmux-сессии, по умолчанию `sss-snake` |
-| `SSS_NO_TMUX=1` | Отключить tmux-обертку |
-| `SSS_NO_INSTALL_PROMPT=1` | Не спрашивать про установку tmux |
-| `SSS_WIDTH` | Ширина поля по умолчанию |
-| `SSS_HEIGHT` | Высота поля по умолчанию |
-| `SSS_FRUITS` | Количество фруктов по умолчанию |
-| `SSS_IDLE_TICKS` | Idle-тики до возврата в автопилот |
-| `SSS_PATH_REFRESH` | Интервал пересчета smart-маршрута |
-| `SSS_AI` | Режим AI по умолчанию: `safe`, `smart` или `dumb` |
-| `SSS_MAX_AI_CELLS` | Максимальная площадь поля для smart BFS |
-| `SSS_MAX_AI_STEPS` | Лимит BFS-узлов на один пересчет |
-| `SSS_THEME` | Тема по умолчанию |
-| `SSS_ASCII=1` | Использовать ASCII-символы |
-| `SSS_NO_SCORE=1` | Отключить сохранение лучшего счета |
-| `NO_COLOR=1` | Отключить цвета |
+ipv6-rotate doctor
+ipv6-rotate doctor --table
+ipv6-rotate doctor --json
 
-Лучший счет хранится здесь:
+ipv6-rotate history --json
+ipv6-rotate cleanup --json
+ipv6-rotate healthcheck --json
+```
+
+Используйте `--table` для стабильных терминалов и `--json` для машинного вывода.
+
+### 14. Rollback и восстановление
+
+```bash
+ipv6-rotate rollback
+ipv6-rotate rollback --ip 2001:db8:abcd:1234::2
+ipv6-rotate rollback --restore-address
+ipv6-rotate restore-route
+ipv6-rotate emergency
+ipv6-rotate print-rescue
+```
+
+`rollback` отказывается использовать отсутствующий target address, если не указан `--restore-address`. `print-rescue` печатает ручные `ip` commands для emergency recovery. `emergency` объясняет безопасные шаги восстановления.
+
+### 15. Очистка старых IPv6
+
+```bash
+ipv6-rotate addresses
+ipv6-rotate cleanup
+ipv6-rotate cleanup --max-old 10
+```
+
+После успешной ротации cleanup запускается автоматически: истекшие старые адреса удаляются, а `MAX_OLD_ADDRS` применяется. Ручной cleanup полезен после изменения `GRACE_SECONDS` или `MAX_OLD_ADDRS`.
+
+### 16. Логи и state
 
 ```text
-$XDG_STATE_HOME/sss-snake/high-score
+/etc/default/ipv6-rotate
+/var/lib/ipv6-rotate/state.json
+/var/log/ipv6-rotate.log
+/etc/systemd/system/ipv6-rotate.service
+/etc/systemd/system/ipv6-rotate.timer
+/etc/systemd/system/ipv6-rotate.timer.d/
 ```
 
-Если `XDG_STATE_HOME` не установлен:
+```bash
+ipv6-rotate logs
+ipv6-rotate logs --follow
+journalctl -u ipv6-rotate.service -u ipv6-rotate.timer --no-pager -n 100
+```
+
+### 17. Удаление и purge
+
+Обычное удаление убирает установленные файлы и systemd units, включая `/etc/systemd/system/ipv6-rotate.timer.d`, но сохраняет config/state/logs:
+
+```bash
+bash uninstall.sh
+```
+
+`--purge` также удаляет `/etc/default/ipv6-rotate`, `/var/lib/ipv6-rotate` и `/var/log/ipv6-rotate.log`:
+
+```bash
+bash uninstall.sh --purge
+```
+
+### 18. Почему не Docker?
+
+Ротация исходящего IPv6 меняет адреса и default route на хосте. Контейнеру для этого обычно все равно нужен privileged host networking, поэтому IPv6 Rotate сделан host-native и systemd-based.
+
+### 19. Замечания по безопасности
+
+- Держите известный рабочий статический IPv6 в `KEEP_ADDRS`.
+- Проверьте маршрутизацию провайдера и gateway до включения timer.
+- Перед production держите доступным console/rescue access.
+- Начинайте с `--no-enable-timer`, `validate`, `dry-run` и одной ручной `rotate`.
+- Не публикуйте production IPv6-адреса в docs или issues.
+
+### 20. Ограничения
+
+- Требуется маршрутизированный IPv6 `/64` или эквивалентная настройка у провайдера.
+- Утилита не заставляет приложения использовать IPv6.
+- Утилита не управляет IPv4 routing.
+- Утилита не управляет Docker/Xray/3x-ui routing.
+- Уже открытые TCP-соединения могут продолжать использовать старый source address до переподключения.
+- Ротация меняет host IPv6 route src, а не DNS-записи или маршрутизацию у провайдера.
+- Это не инструмент анонимности.
+- Healthcheck зависит от внешней IPv6-доступности и настроенных endpoints.
+
+### 21. Диагностика проблем
+
+Timer active, но нет следующего запуска:
+
+```bash
+systemctl status ipv6-rotate.timer --no-pager
+systemctl list-timers ipv6-rotate.timer --all --no-pager
+journalctl -u ipv6-rotate.timer -u ipv6-rotate.service --no-pager -n 100
+```
+
+Public IPv6 не совпадает с route src:
+
+```bash
+ipv6-rotate status
+ip -6 route get 2001:db8::1
+curl -6 -fsS https://api64.ipify.org
+```
+
+Rotation failed:
+
+```bash
+ipv6-rotate doctor
+ipv6-rotate logs
+ipv6-rotate rollback
+ipv6-rotate print-rescue
+```
+
+Слишком много старых адресов:
+
+```bash
+ipv6-rotate addresses
+ipv6-rotate cleanup
+ipv6-rotate cleanup --max-old 10
+```
+
+Terminal UI выглядит сломанным после resize:
 
 ```text
-$HOME/.local/state/sss-snake/high-score
+Use plain output by default.
+Use --table only for stable terminals.
+Run reset if the terminal is visually corrupted.
 ```
 
-### Рекомендуемый SSH Keepalive
+### 22. Коды выхода
 
-SSS Snake не заменяет SSH keepalive. Он хорошо работает вместе с tmux и короткой настройкой SSH-клиента:
-
-```sshconfig
-Host *
-    ServerAliveInterval 30
-    ServerAliveCountMax 4
+```text
+0  success
+1  operation failed
+2  usage error, invalid arguments, missing command, or invalid config
 ```
 
-### Безопасность
+Ожидаемые примеры:
 
-SSS Snake не делает этого:
+```text
+ipv6-rotate rotate success -> 0
+ipv6-rotate rotate failed -> 1
+ipv6-rotate without subcommand -> 2
+invalid command -> 2
+invalid args -> 2
+```
 
-- не устанавливает tmux без подтверждения при обычном запуске `sss`
-- не вызывает `sudo` без предупреждения
-- не меняет `.bashrc`, `.profile` или `.zshrc`
-- не добавляет автозапуск
-- не удаляет пакеты
-- не запускает обновление системы
-- не скачивает сторонние бинарники
-- не выполняет `curl | bash`
+### 23. Команды, требующие root
 
-Единственный пакет, который может попробовать установить `sss`, - это `tmux`, и только после явного подтверждения или флага `--install-tmux`.
+Некоторые read-only команды могут работать без root, но production diagnostics надежнее запускать под root.
 
-### Чем SSS Snake не является
+| Команда | Нужен root | Меняет network/system |
+| --- | --- | --- |
+| `status` | no | no |
+| `doctor` | recommended | no |
+| `validate` | recommended | no |
+| `dry-run` | no | no |
+| `rotate` | yes | yes |
+| `rollback` | yes | yes |
+| `cleanup` | yes | yes |
+| `setup` | yes | config |
+| `config set` | yes | config/systemd for interval |
+| `timer set` | yes | systemd |
+| `timer enable` | yes | systemd |
+| `timer disable` | yes | systemd |
+| `purge` | yes | config/state/logs |
+| `uninstall` | yes | installed files/systemd |
 
-- Не замена tmux
-- Не монитор сервера
-- Не daemon и не systemd service
-- Не гарантия вечного SSH-подключения
+### 24. Чеклист maintainer-а
 
-### ����������
+Локально:
 
-�� ��������� `sss` ��������� ����� idle-�����: ��� AI, ��� �������, ��� ������ ���� � ��� ������ �����������. Hostname �������� ���� ���, load/time ����������� �� ���� ��������� FPS.
+```bash
+python3 -m py_compile cli.py
+python3 cli.py self-test
+bash -n install.sh
+bash -n uninstall.sh
+bash -n install-ipv6-rotate.sh
+bash install.sh --dry-run
+LANGUAGE=ru bash install.sh --dry-run
+LANGUAGE=en bash install.sh --dry-run
+```
 
-����������� ������ ����������� ��������: `sss game` ��� `sss --game`. � ������� ������ AUTO �� ��������� ���������� `--ai dumb`, ����� �� ��������� BFS. `--ai smart` ������� � ���������� ������ ����: `sss game --ai smart`.
+На тестовом сервере:
 
-[������](#sss-snake)
+```bash
+ipv6-rotate validate
+ipv6-rotate dry-run
+ipv6-rotate status
+ipv6-rotate doctor
+ipv6-rotate safe-check
+systemctl list-timers ipv6-rotate.timer --no-pager
+```
+
+Manual checks:
+
+```text
+timer active/enabled
+route src matches public IPv6
+healthcheck OK
+rollback does not use missing address unless --restore-address
+cleanup does not delete KEEP_ADDRS
+uninstall removes timer override directory
+```
+
+GitHub topics:
+
+```text
+ipv6
+ipv6-rotator
+ipv6-rotation
+linux
+systemd
+networking
+routing
+source-address
+healthcheck
+rollback
+python3
+```
+
+GitHub About description:
+
+```text
+Host-native IPv6 source-address rotator for Linux/systemd with rollback, healthchecks, cleanup, JSON output and no Docker/pip dependencies.
+```
