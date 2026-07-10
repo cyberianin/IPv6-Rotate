@@ -17,7 +17,7 @@ Use SSH only if GitHub SSH access is already configured on this machine.
 
 ```bash
 mkdir -p "$HOME/src" && \
-git clone https://github.com/Dennitsa0-0/sss-snake.git "$HOME/src/sss-snake" && \
+git clone https://github.com/cyberianin0-0/sss-snake.git "$HOME/src/sss-snake" && \
 cd "$HOME/src/sss-snake" && \
 bash ./install.sh --system && \
 sss
@@ -27,7 +27,7 @@ For a non-root user that wants a system install:
 
 ```bash
 mkdir -p "$HOME/src" && \
-git clone https://github.com/Dennitsa0-0/sss-snake.git "$HOME/src/sss-snake" && \
+git clone https://github.com/cyberianin0-0/sss-snake.git "$HOME/src/sss-snake" && \
 cd "$HOME/src/sss-snake" && \
 sudo bash ./install.sh --system && \
 sss
@@ -37,7 +37,7 @@ User install without root permissions:
 
 ```bash
 mkdir -p "$HOME/src" && \
-git clone https://github.com/Dennitsa0-0/sss-snake.git "$HOME/src/sss-snake" && \
+git clone https://github.com/cyberianin0-0/sss-snake.git "$HOME/src/sss-snake" && \
 cd "$HOME/src/sss-snake" && \
 bash ./install.sh --user
 ```
@@ -61,7 +61,7 @@ Use SSH only if GitHub SSH access is already configured on this machine.
 
 ```bash
 mkdir -p "$HOME/src" && \
-git clone git@github.com:Dennitsa0-0/sss-snake.git "$HOME/src/sss-snake" && \
+git clone git@github.com:cyberianin0-0/sss-snake.git "$HOME/src/sss-snake" && \
 cd "$HOME/src/sss-snake" && \
 bash ./install.sh --system && \
 sss
@@ -70,8 +70,8 @@ sss
 Repository URLs:
 
 ```text
-HTTPS: https://github.com/Dennitsa0-0/sss-snake.git
-SSH:   git@github.com:Dennitsa0-0/sss-snake.git
+HTTPS: https://github.com/cyberianin0-0/sss-snake.git
+SSH:   git@github.com:cyberianin0-0/sss-snake.git
 ```
 
 Run after a system install, or after adding the user install directory to PATH:
@@ -202,7 +202,7 @@ HTTPS server/system install, recommended for servers:
 
 ```bash
 mkdir -p "$HOME/src" && \
-git clone https://github.com/Dennitsa0-0/sss-snake.git "$HOME/src/sss-snake" && \
+git clone https://github.com/cyberianin0-0/sss-snake.git "$HOME/src/sss-snake" && \
 cd "$HOME/src/sss-snake" && \
 bash ./install.sh --system && \
 sss
@@ -212,7 +212,7 @@ For a non-root user that wants a system install:
 
 ```bash
 mkdir -p "$HOME/src" && \
-git clone https://github.com/Dennitsa0-0/sss-snake.git "$HOME/src/sss-snake" && \
+git clone https://github.com/cyberianin0-0/sss-snake.git "$HOME/src/sss-snake" && \
 cd "$HOME/src/sss-snake" && \
 sudo bash ./install.sh --system && \
 sss
@@ -222,7 +222,7 @@ User install without root permissions:
 
 ```bash
 mkdir -p "$HOME/src" && \
-git clone https://github.com/Dennitsa0-0/sss-snake.git "$HOME/src/sss-snake" && \
+git clone https://github.com/cyberianin0-0/sss-snake.git "$HOME/src/sss-snake" && \
 cd "$HOME/src/sss-snake" && \
 bash ./install.sh --user
 ```
@@ -246,7 +246,7 @@ Use SSH only if GitHub SSH access is already configured on this machine.
 
 ```bash
 mkdir -p "$HOME/src" && \
-git clone git@github.com:Dennitsa0-0/sss-snake.git "$HOME/src/sss-snake" && \
+git clone git@github.com:cyberianin0-0/sss-snake.git "$HOME/src/sss-snake" && \
 cd "$HOME/src/sss-snake" && \
 bash ./install.sh --system && \
 sss
@@ -371,7 +371,7 @@ Use `sss game` or `sss --game` for the playable snake. Game mode defaults to 5 F
 
 `sss watch` starts an even smaller activity screen.
 
-Обычный режим сделан лёгким для долгих SSH-сессий. Полноценная змейка запускается отдельно и может потреблять больше CPU.
+пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ SSH-пїЅпїЅпїЅпїЅпїЅпїЅ. пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ CPU.
 
 ### tmux Behavior
 
@@ -633,7 +633,7 @@ sudo pacman -S git
 
 ```bash
 mkdir -p "$HOME/src" && \
-git clone https://github.com/Dennitsa0-0/sss-snake.git "$HOME/src/sss-snake" && \
+git clone https://github.com/cyberianin0-0/sss-snake.git "$HOME/src/sss-snake" && \
 cd "$HOME/src/sss-snake" && \
 bash ./install.sh --system && \
 sss
@@ -643,7 +643,7 @@ sss
 
 ```bash
 mkdir -p "$HOME/src" && \
-git clone https://github.com/Dennitsa0-0/sss-snake.git "$HOME/src/sss-snake" && \
+git clone https://github.com/cyberianin0-0/sss-snake.git "$HOME/src/sss-snake" && \
 cd "$HOME/src/sss-snake" && \
 sudo bash ./install.sh --system && \
 sss
@@ -653,7 +653,7 @@ sss
 
 ```bash
 mkdir -p "$HOME/src" && \
-git clone https://github.com/Dennitsa0-0/sss-snake.git "$HOME/src/sss-snake" && \
+git clone https://github.com/cyberianin0-0/sss-snake.git "$HOME/src/sss-snake" && \
 cd "$HOME/src/sss-snake" && \
 bash ./install.sh --user
 ```
@@ -677,7 +677,7 @@ sss
 
 ```bash
 mkdir -p "$HOME/src" && \
-git clone git@github.com:Dennitsa0-0/sss-snake.git "$HOME/src/sss-snake" && \
+git clone git@github.com:cyberianin0-0/sss-snake.git "$HOME/src/sss-snake" && \
 cd "$HOME/src/sss-snake" && \
 bash ./install.sh --system && \
 sss
@@ -833,7 +833,7 @@ sss-snake --version
 
 | Р¤Р»Р°Рі | РџРѕРІРµРґРµРЅРёРµ |
 | --- | --- |
-| `--no-tmux` | Не проверять, не ставить и не запускать tmux. Сразу запустить выбранный режим напрямую. |
+| `--no-tmux` | пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ, пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ tmux. пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ. |
 | `--no-install` | РСЃРїРѕР»СЊР·РѕРІР°С‚СЊ tmux, РµСЃР»Рё РѕРЅ РµСЃС‚СЊ. РќРµ СЃРїСЂР°С€РёРІР°С‚СЊ СѓСЃС‚Р°РЅРѕРІРєСѓ, РµСЃР»Рё РµРіРѕ РЅРµС‚. |
 | `--install-tmux` | Р•СЃР»Рё tmux РѕС‚СЃСѓС‚СЃС‚РІСѓРµС‚, РїРѕРїСЂРѕР±РѕРІР°С‚СЊ СѓСЃС‚Р°РЅРѕРІРёС‚СЊ РµРіРѕ Р±РµР· РёРЅС‚РµСЂР°РєС‚РёРІРЅРѕРіРѕ РІРѕРїСЂРѕСЃР°. |
 
@@ -848,7 +848,7 @@ sss-snake --version
 | `--wrap` | Р’РєР»СЋС‡РёС‚СЊ РїРµСЂРµРЅРѕСЃ С‡РµСЂРµР· РєСЂР°СЏ РїРѕР»СЏ. |
 | `--no-wrap` | РСЃРїРѕР»СЊР·РѕРІР°С‚СЊ СЃС‚РµРЅС‹ РїРѕ РєСЂР°СЏРј РїРѕР»СЏ. Р­С‚Рѕ СЂРµР¶РёРј РїРѕ СѓРјРѕР»С‡Р°РЅРёСЋ. |
 | `--path-refresh N` | РџРµСЂРµСЃРѕР±РёСЂР°С‚СЊ smart-РјР°СЂС€СЂСѓС‚ РЅРµ С‡Р°С‰Рµ С‡РµРј СЂР°Р· РІ N С‚РёРєРѕРІ. РџРѕ СѓРјРѕР»С‡Р°РЅРёСЋ: `10`. |
-| `--ai MODE` | Режим автопилота в игре: `dumb`, `safe` или `smart`. По умолчанию: `dumb`; `smart` тяжелее. |
+| `--ai MODE` | пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅ: `dumb`, `safe` пїЅпїЅпїЅ `smart`. пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ: `dumb`; `smart` пїЅпїЅпїЅпїЅпїЅпїЅпїЅ. |
 | `--max-ai-cells N` | РСЃРїРѕР»СЊР·РѕРІР°С‚СЊ greedy-СЂРµР¶РёРј, РµСЃР»Рё РїР»РѕС‰Р°РґСЊ РїРѕР»СЏ Р±РѕР»СЊС€Рµ СЌС‚РѕРіРѕ Р·РЅР°С‡РµРЅРёСЏ. РџРѕ СѓРјРѕР»С‡Р°РЅРёСЋ: `1200`. |
 | `--max-ai-steps N` | РњР°РєСЃРёРјСѓРј BFS-СѓР·Р»РѕРІ РЅР° РѕРґРёРЅ РїРµСЂРµСЃС‡РµС‚ smart-РјР°СЂС€СЂСѓС‚Р°. РџРѕ СѓРјРѕР»С‡Р°РЅРёСЋ: `300`. |
 | `--idle-ticks N` | Р§РµСЂРµР· СЃРєРѕР»СЊРєРѕ idle-С‚РёРєРѕРІ СЂСѓС‡РЅРѕР№ СЂРµР¶РёРј РІРµСЂРЅРµС‚СЃСЏ РІ Р°РІС‚РѕРїРёР»РѕС‚. |
@@ -948,10 +948,10 @@ SSS Snake РЅРµ РґРµР»Р°РµС‚ СЌС‚РѕРіРѕ:
 - РќРµ daemon Рё РЅРµ systemd service
 - РќРµ РіР°СЂР°РЅС‚РёСЏ РІРµС‡РЅРѕРіРѕ SSH-РїРѕРґРєР»СЋС‡РµРЅРёСЏ
 
-### Устройство
+### пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ
 
-По умолчанию `sss` запускает лёгкий idle-экран: без AI, без фруктов, без поиска пути и без частой перерисовки. Hostname читается один раз, load/time обновляются не чаще заданного FPS.
+пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ `sss` пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ idle-пїЅпїЅпїЅпїЅпїЅ: пїЅпїЅпїЅ AI, пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ, пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ. Hostname пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅ, load/time пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ FPS.
 
-Полноценная змейка запускается отдельно: `sss game` или `sss --game`. В игровом режиме AUTO по умолчанию использует `--ai dumb`, чтобы не запускать BFS. `--ai smart` тяжелее и включается только явно: `sss game --ai smart`.
+пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ: `sss game` пїЅпїЅпїЅ `sss --game`. пїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ AUTO пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ `--ai dumb`, пїЅпїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ BFS. `--ai smart` пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ: `sss game --ai smart`.
 
-[Наверх](#sss-snake)
+[пїЅпїЅпїЅпїЅпїЅпїЅ](#sss-snake)
