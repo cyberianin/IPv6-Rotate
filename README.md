@@ -108,7 +108,7 @@ To intentionally reinstall from `.env`, pass `--use-env`. The timer interval is 
 
 ```bash
 mkdir -p /root/IPv6-Rotate
-git clone https://github.com/Dennitsa0-0/IPv6-Rotate.git /root/IPv6-Rotate
+git clone https://github.com/cyberianin0-0/IPv6-Rotate.git /root/IPv6-Rotate
 cd /root/IPv6-Rotate
 cp example.env .env
 chmod 600 .env
@@ -650,7 +650,7 @@ Runtime-источник истины для интервала - systemd timer/
 
 ```bash
 mkdir -p /root/IPv6-Rotate
-git clone https://github.com/Dennitsa0-0/IPv6-Rotate.git /root/IPv6-Rotate
+git clone https://github.com/cyberianin0-0/IPv6-Rotate.git /root/IPv6-Rotate
 cd /root/IPv6-Rotate
 cp example.env .env
 chmod 600 .env
