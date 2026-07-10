@@ -317,7 +317,7 @@ Running `ipv6-rotate` without a subcommand prints help and does not rotate.
 
 ### 13. JSON Output
 
-Plain output is the default because framed terminal tables can break after terminal resize or when pasted into logs.
+Plain text output is the default because it is easier to copy, log, and read after terminal width changes.
 
 ```bash
 ipv6-rotate status
@@ -447,11 +447,11 @@ ipv6-rotate cleanup
 ipv6-rotate cleanup --max-old 10
 ```
 
-Terminal UI looks broken after resize:
+Output looks broken after terminal width changes:
 
 ```text
-Use plain output by default.
-Use --table only for stable terminals.
+Use plain text output by default.
+Pass --table explicitly when you want tables.
 Run reset if the terminal is visually corrupted.
 ```
 
@@ -610,7 +610,7 @@ Docker не требуется. pip-пакеты не требуются.
 
 IPv6 Rotate управляет одним выбранным маршрутизированным `/64`.
 
-Если провайдер выдал более крупный блок, например `/48` или `/56`, выберите один `/64` внутри него и укажите `PREFIX` как первые четыре сегмента адреса.
+Если провайдер выдал более крупный блок, например `/48` или `/56`, выберите один `/64` внутри него и укажите `PREFIX` как первые четыре hextet.
 
 Утилита не управляет целыми provider blocks.
 
@@ -619,7 +619,7 @@ IPv6 Rotate управляет одним выбранным маршрутиз�
 | Переменная | Значение | Пример |
 | --- | --- | --- |
 | `IFACE` | публичный сетевой интерфейс | `ens3` |
-| `PREFIX` | маршрутизированный IPv6 `/64`, первые четыре сегмента адреса | `2001:db8:abcd:1234` |
+| `PREFIX` | маршрутизированный IPv6 `/64`, первые четыре hextet | `2001:db8:abcd:1234` |
 | `GATEWAY` | IPv6-шлюз | `2001:db8:abcd:1234::1` |
 | `KEEP_ADDRS` | статические IPv6, которые нельзя удалять | `2001:db8:abcd:1234::2` |
 | `LANGUAGE` | язык сообщений CLI и installer: `auto`, `en`, `ru` | `auto` |
@@ -859,7 +859,7 @@ ipv6-rotate uninstall
 
 ### 13. JSON-вывод
 
-Plain output используется по умолчанию, потому что framed terminal tables могут ломаться после resize терминала или при вставке в логи.
+Обычный текстовый вывод используется по умолчанию: он лучше подходит для логов, копирования и вывода после изменения ширины терминала. Табличный вывод включается явно через `--table`, а машинный вывод через `--json`.
 
 ```bash
 ipv6-rotate status
@@ -888,7 +888,7 @@ ipv6-rotate emergency
 ipv6-rotate print-rescue
 ```
 
-`rollback` отказывается использовать отсутствующий target address, если не указан `--restore-address`. `print-rescue` печатает ручные `ip` commands для emergency recovery. `emergency` объясняет безопасные шаги восстановления.
+`rollback` отказывается использовать отсутствующий target address, если не указан `--restore-address`. `print-rescue` печатает ручные команды `ip` для аварийного восстановления. `emergency` объясняет безопасные шаги восстановления.
 
 ### 15. Очистка старых IPv6
 
@@ -933,7 +933,7 @@ bash uninstall.sh --purge
 
 ### 18. Почему не Docker?
 
-Ротация исходящего IPv6 меняет адреса и default route на хосте. Контейнеру для этого обычно все равно нужен privileged host networking, поэтому IPv6 Rotate сделан host-native и systemd-based.
+Ротация исходящего IPv6 меняет адреса и default route на хосте. Контейнеру для этого обычно всё равно нужен privileged host networking, поэтому IPv6 Rotate сделан host-native и systemd-based.
 
 ### 19. Замечания по безопасности
 
@@ -972,7 +972,7 @@ ip -6 route get 2001:db8::1
 curl -6 -fsS https://api64.ipify.org
 ```
 
-Rotation failed:
+Ротация завершилась с ошибкой:
 
 ```bash
 ipv6-rotate doctor
@@ -989,12 +989,12 @@ ipv6-rotate cleanup
 ipv6-rotate cleanup --max-old 10
 ```
 
-Terminal UI выглядит сломанным после resize:
+Вывод в терминале выглядит сломанным после изменения ширины:
 
 ```text
-Use plain output by default.
-Use --table only for stable terminals.
-Run reset if the terminal is visually corrupted.
+По умолчанию используйте обычный текстовый вывод.
+Для таблиц явно передавайте --table.
+Если терминал визуально испорчен, выполните reset.
 ```
 
 ### 22. Коды выхода
@@ -1017,7 +1017,7 @@ invalid args -> 2
 
 ### 23. Команды, требующие root
 
-Некоторые read-only команды могут работать без root, но production diagnostics надежнее запускать под root.
+Некоторые read-only команды могут работать без root, но production diagnostics надёжнее запускать под root.
 
 | Команда | Нужен root | Меняет network/system |
 | --- | --- | --- |
@@ -1062,7 +1062,7 @@ ipv6-rotate safe-check
 systemctl list-timers ipv6-rotate.timer --no-pager
 ```
 
-Manual checks:
+Ручные проверки:
 
 ```text
 timer active/enabled
