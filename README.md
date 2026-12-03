@@ -4,6 +4,10 @@ Safe transactional IPv6 source-address rotator for Linux servers with systemd.
 
 Безопасный транзакционный ротатор исходящего IPv6-адреса для Linux-серверов с systemd.
 
+Current CLI version / Текущая версия CLI: **0.4.1** (`cli.py`).
+
+Maintainer: [cyberianin](https://github.com/cyberianin).
+
 Language:
 
 - [English](#english)
@@ -108,7 +112,7 @@ To intentionally reinstall from `.env`, pass `--use-env`. The timer interval is 
 
 ```bash
 mkdir -p /root/IPv6-Rotate
-git clone https://github.com/cyberianin0-0/IPv6-Rotate.git /root/IPv6-Rotate
+git clone https://github.com/cyberianin/IPv6-Rotate.git /root/IPv6-Rotate
 cd /root/IPv6-Rotate
 cp example.env .env
 chmod 600 .env
@@ -650,7 +654,7 @@ Runtime-источник истины для интервала - systemd timer/
 
 ```bash
 mkdir -p /root/IPv6-Rotate
-git clone https://github.com/cyberianin0-0/IPv6-Rotate.git /root/IPv6-Rotate
+git clone https://github.com/cyberianin/IPv6-Rotate.git /root/IPv6-Rotate
 cd /root/IPv6-Rotate
 cp example.env .env
 chmod 600 .env
